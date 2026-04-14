@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0F6E56">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Health">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Daily Health Tracker</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+  :root {
+    --green-dark: #0F6E56;
+    --green-mid: #1D9E75;
+    --green-light: #E1F5EE;
+    --green-pale: #9FE1CB;
+    --bg: #f9faf8;
+    --surface: #ffffff;
+    --surface2: #f2f4f2;
+    --border: rgba(0,0,0,0.1);
+    --text: #1a1a1a;
+    --text2: #666;
+    --text3: #999;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1210;
+      --surface: #1a1f1c;
+      --surface2: #232923;
+      --border: rgba(255,255,255,0.1);
+      --text: #f0f0f0;
+      --text2: #aaa;
+      --text3: #666;
+    }
+  }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; overflow: hidden; }
+  #app { height: 100%; display: flex; flex-direction: column; }
+
+  /* Top bar */
+  .top-bar { background: var(--green-dark); padding: calc(var(--safe-top) + 12px) 16px 14px; flex-shrink: 0; }
+  .top-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .top-month { font-size: 22px; font-weight: 600; color: #fff; letter-spacing: -0.3px; }
+  .top-nav { display: flex; gap: 6px; }
+  .tnav { background: rgba(255,255,255,0.15); border: none; color: #fff; border-radius: 9px; width: 36px; height: 36px; font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .tnav:active { background: rgba(255,255,255,0.3); }
+  .top-sub { font-size: 13px; color: var(--green-pale); }
+
+  /* Summary pills */
+  .pills-wrap { flex-shrink: 0; padding: 12px 12px 0; background: var(--bg); }
+  .pills-scroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 12px; }
+  .pills-scroll::-webkit-scrollbar { display: none; }
+  .pill { flex-shrink: 0; background: var(--surface); border: 0.5px solid var(--border); border-radius: 14px; padding: 8px 14px; text-align: center; min-width: 66px; }
+  .pill-icon { font-size: 18px; line-height: 1.3; }
+  .pill-val { font-size: 16px; font-weight: 600; color: var(--text); display: block; }
+  .pill-lbl { font-size: 10px; color: var(--text2); display: block; }
+
+  /* View toggle */
+  .view-toggle { flex-shrink: 0; display: flex; gap: 0; margin: 0 12px 10px; background: var(--surface2); border-radius: 11px; padding: 3px; }
+  .vtab { flex: 1; text-align: center; padding: 9px; font-size: 14px; color: var(--text2); border-radius: 9px; cursor: pointer; border: none; background: none; font-family: inherit; }
+  .vtab.active { background: var(--surface); color: var(--text); font-weight: 500; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+  /* Scrollable content */
+  .content { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+  /* Calendar */
+  .cal-wrap { padding: 0 12px; }
+  .dow-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 4px; }
+  .dow-lbl { text-align: center; font-size: 11px; color: var(--text3); padding: 2px 0; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .cal-cell { aspect-ratio: 1; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; border: 1.5px solid transparent; transition: transform 0.1s; background: var(--surface); }
+  .cal-cell:active { transform: scale(0.88); }
+  .cal-cell.empty { background: transparent; pointer-events: none; }
+  .cal-cell.future { opacity: 0.3; pointer-events: none; }
+  .cal-cell.today { border-color: var(--green-mid); }
+  .cal-cell.selected { border-color: var(--green-dark); background: var(--green-light) !important; }
+  .cell-num { font-size: 13px; font-weight: 500; color: var(--text); line-height: 1; }
+  .cell-dots { display: flex; gap: 2px; margin-top: 3px; flex-wrap: wrap; justify-content: center; max-width: 30px; }
+  .cdot { width: 4px; height: 4px; border-radius: 50%; background: var(--border); }
+  .cdot.on { background: var(--green-mid); }
+
+  /* Day panel */
+  .day-panel { margin: 14px 12px 0; background: var(--surface); border: 0.5px solid var(--border); border-radius: 18px; overflow: hidden; }
+  .panel-head { background: var(--green-light); padding: 13px 16px; display: flex; align-items: center; justify-content: space-between; }
+  .panel-date { font-size: 15px; font-weight: 600; color: var(--green-dark); }
+  .panel-prog { font-size: 14px; color: var(--green-mid); font-weight: 600; }
+  .prog-bg { height: 3px; background: var(--border); }
+  .prog-fill { height: 100%; background: var(--green-mid); transition: width 0.35s cubic-bezier(.4,0,.2,1); }
+
+  /* Cat rows */
+  .cat-item { display: flex; align-items: center; gap: 14px; padding: 15px 16px; border-bottom: 0.5px solid var(--border); cursor: pointer; user-select: none; transition: background 0.1s; }
+  .cat-item:last-child { border-bottom: none; }
+  .cat-item:active { background: var(--surface2); }
+  .cat-ico { width: 44px; height: 44px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+  .cat-info { flex: 1; }
+  .cat-title { font-size: 16px; color: var(--text); margin-bottom: 2px; }
+  .cat-title.done { text-decoration: line-through; color: var(--text3); }
+  .cat-hint { font-size: 12px; color: var(--text2); }
+  .tick { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--border); flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+  .tick.on { background: var(--green-mid); border-color: var(--green-mid); }
+
+  /* All days list */
+  .list-wrap { padding: 0 12px 16px; }
+  .list-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: 16px; margin-bottom: 10px; overflow: hidden; }
+  .list-head { display: flex; align-items: center; justify-content: space-between; padding: 13px 16px; cursor: pointer; }
+  .list-head:active { background: var(--surface2); }
+  .lh-date { font-size: 15px; font-weight: 500; color: var(--text); }
+  .lh-right { display: flex; align-items: center; gap: 10px; }
+  .mini-dots { display: flex; gap: 4px; }
+  .mdot { width: 9px; height: 9px; border-radius: 50%; background: var(--border); }
+  .mdot.on { background: var(--green-mid); }
+  .lh-count { font-size: 13px; color: var(--text2); font-weight: 500; }
+  .list-body { border-top: 0.5px solid var(--border); }
+  .list-cat { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 0.5px solid var(--border); cursor: pointer; }
+  .list-cat:last-child { border-bottom: none; }
+  .list-cat:active { background: var(--surface2); }
+  .lc-ico { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .lc-name { flex: 1; font-size: 14px; color: var(--text); }
+  .lc-name.done { text-decoration: line-through; color: var(--text3); }
+  .lc-tick { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .lc-tick.on { background: var(--green-mid); border-color: var(--green-mid); }
+
+  /* Bottom nav */
+  .bot-nav { flex-shrink: 0; background: var(--surface); border-top: 0.5px solid var(--border); display: flex; padding-bottom: var(--safe-bot); }
+  .bnav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; padding: 10px 0 6px; border: none; background: none; font-family: inherit; }
+  .bnav-item:active { background: var(--surface2); }
+  .bnav-icon { font-size: 22px; line-height: 1; }
+  .bnav-lbl { font-size: 10px; color: var(--text3); }
+  .bnav-item.active .bnav-lbl { color: var(--green-mid); font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top-bar">
+    <div class="top-row">
+      <div class="top-month" id="top-month"></div>
+      <div class="top-nav">
+        <button class="tnav" onclick="shiftMonth(-1)">&#8592;</button>
+        <button class="tnav" onclick="goNow()">&#9679;</button>
+        <button class="tnav" onclick="shiftMonth(1)">&#8594;</button>
+      </div>
+    </div>
+    <div class="top-sub" id="top-sub"></div>
+  </div>
+
+  <div class="pills-wrap">
+    <div class="pills-scroll" id="pills"></div>
+  </div>
+
+  <div class="view-toggle">
+    <button class="vtab active" id="tab-cal" onclick="switchTab('cal')">Calendar</button>
+    <button class="vtab" id="tab-list" onclick="switchTab('list')">All Days</button>
+  </div>
+
+  <div class="content" id="content">
+    <div id="view-cal">
+      <div class="cal-wrap">
+        <div class="dow-row" id="dow-row"></div>
+        <div class="cal-grid" id="cal-grid"></div>
+      </div>
+      <div id="day-panel"></div>
+      <div style="height:16px"></div>
+    </div>
+    <div id="view-list" style="display:none" class="list-wrap"></div>
+  </div>
+
+  <div class="bot-nav">
+    <button class="bnav-item active" id="bn-cal" onclick="switchTab('cal')">
+      <span class="bnav-icon">📅</span><span class="bnav-lbl">Calendar</span>
+    </button>
+    <button class="bnav-item" id="bn-list" onclick="switchTab('list')">
+      <span class="bnav-icon">📋</span><span class="bnav-lbl">All Days</span>
+    </button>
+    <button class="bnav-item" id="bn-today" onclick="goNow(); switchTab('cal')">
+      <span class="bnav-icon">✅</span><span class="bnav-lbl">Today</span>
+    </button>
+  </div>
+</div>
+
+<script>
+const CATS = [
+  { id:'steps',    name:'Steps',          hint:'Daily movement goal',  icon:'🚶', bg:'#E1F5EE' },
+  { id:'vitamins', name:'Vitamins',        hint:'Daily supplements',    icon:'💊', bg:'#E6F1FB' },
+  { id:'sugar',    name:'Sugar intake',    hint:'Stay within limit',    icon:'🍬', bg:'#FAEEDA' },
+  { id:'fruits',   name:'Fruits & nuts',   hint:'Healthy snacks',       icon:'🍎', bg:'#EAF3DE' },
+  { id:'water',    name:'Water intake',    hint:'Stay hydrated',        icon:'💧', bg:'#DBEAFE' },
+  { id:'protein',  name:'Protein intake',  hint:'Hit your protein goal',icon:'🥩', bg:'#FEE2E2' },
+  { id:'workout',  name:'Workout',         hint:'Move your body',       icon:'🏋️', bg:'#FEF3C7' },
+];
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOWS   = ['Su','Mo','Tu','We','Th','Fr','Sa'];
+const DNAMES = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+let viewYear, viewMonth, selectedKey, curTab = 'cal';
+
+function todayKey() { return new Date().toISOString().slice(0,10); }
+function makeKey(y,m,d) { return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+function loadStore() { try { return JSON.parse(localStorage.getItem('ht_store')||'{}'); } catch(e){return{};} }
+function saveStore(s) { try { localStorage.setItem('ht_store', JSON.stringify(s)); } catch(e){} }
+
+function init() {
+  const t = new Date();
+  viewYear = t.getFullYear(); viewMonth = t.getMonth();
+  selectedKey = todayKey();
+}
+
+function shiftMonth(n) {
+  viewMonth += n;
+  if (viewMonth < 0)  { viewMonth=11; viewYear--; }
+  if (viewMonth > 11) { viewMonth=0;  viewYear++; }
+  render();
+}
+function goNow() {
+  const t=new Date(); viewYear=t.getFullYear(); viewMonth=t.getMonth();
+  selectedKey=todayKey(); render();
+}
+
+function toggle(catId, key) {
+  const s = loadStore();
+  if (!s[key]) s[key]={};
+  s[key][catId] = !s[key][catId];
+  saveStore(s); render();
+}
+
+function switchTab(tab) {
+  curTab = tab;
+  document.getElementById('view-cal').style.display  = tab==='cal'?'block':'none';
+  document.getElementById('view-list').style.display = tab==='list'?'block':'none';
+  ['cal','list'].forEach(t => {
+    document.getElementById('tab-'+t).className = 'vtab'+(t===tab?' active':'');
+    document.getElementById('bn-'+t).className  = 'bnav-item'+(t===tab?' active':'');
+  });
+  document.getElementById('bn-today').className = 'bnav-item';
+  render();
+}
+
+function chkSvg() {
+  return `<svg width="14" height="14" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+
+function render() {
+  const store = loadStore();
+  const today = new Date(); today.setHours(0,0,0,0);
+  const todayK = todayKey();
+  const dim = new Date(viewYear, viewMonth+1, 0).getDate();
+
+  document.getElementById('top-month').textContent = `${MONTHS[viewMonth]} ${viewYear}`;
+  let perfect = 0;
+  for (let d=1;d<=dim;d++) { const k=makeKey(viewYear,viewMonth,d); if(CATS.every(c=>(store[k]||{})[c.id])) perfect++; }
+  document.getElementById('top-sub').textContent = `${perfect} perfect day${perfect!==1?'s':''}`;
+
+  // Pills
+  const pillsEl = document.getElementById('pills');
+  pillsEl.innerHTML = CATS.map(c => {
+    let cnt=0; for(let d=1;d<=dim;d++) if((store[makeKey(viewYear,viewMonth,d)]||{})[c.id]) cnt++;
+    return `<div class="pill"><div class="pill-icon">${c.icon}</div><span class="pill-val">${cnt}</span><span class="pill-lbl">${c.name.split(' ')[0]}</span></div>`;
+  }).join('');
+
+  if (curTab==='cal') renderCal(store, today, todayK, dim);
+  else renderList(store, today, todayK, dim);
+}
+
+function renderCal(store, today, todayK, dim) {
+  document.getElementById('dow-row').innerHTML = DOWS.map(d=>`<div class="dow-lbl">${d}</div>`).join('');
+  const grid = document.getElementById('cal-grid');
+  grid.innerHTML = '';
+  const firstDow = new Date(viewYear, viewMonth, 1).getDay();
+  for (let i=0;i<firstDow;i++) { const e=document.createElement('div'); e.className='cal-cell empty'; grid.appendChild(e); }
+  for (let d=1;d<=dim;d++) {
+    const k = makeKey(viewYear,viewMonth,d);
+    const cd = new Date(viewYear,viewMonth,d); cd.setHours(0,0,0,0);
+    const isFuture = cd>today, isToday=k===todayK, isSel=k===selectedKey;
+    const dd = store[k]||{};
+    const dn = CATS.filter(c=>dd[c.id]).length;
+    const cell = document.createElement('div');
+    let cls = 'cal-cell';
+    if(isFuture) cls+=' future'; if(isToday) cls+=' today'; if(isSel) cls+=' selected';
+    cell.className = cls;
+    if (!isFuture && dn>0 && !isSel) cell.style.background=`rgba(29,158,117,${dn===CATS.length?0.18:0.045*dn})`;
+    const dots = CATS.map(c=>`<div class="cdot ${dd[c.id]?'on':''}"></div>`).join('');
+    cell.innerHTML = `<div class="cell-num">${d}</div><div class="cell-dots">${dots}</div>`;
+    cell.onclick = () => { selectedKey=k; render(); };
+    grid.appendChild(cell);
+  }
+
+  const panelEl = document.getElementById('day-panel');
+  if (!selectedKey) { panelEl.innerHTML=''; return; }
+  const [sy,sm,sd] = selectedKey.split('-').map(Number);
+  const selDate = new Date(sy,sm-1,sd);
+  const isFutureSel = selDate>today;
+  const dd = store[selectedKey]||{};
+  const dn = CATS.filter(c=>dd[c.id]).length;
+  const pct = Math.round(dn/CATS.length*100);
+  const dateStr = `${DNAMES[selDate.getDay()]}, ${sd} ${MONTHS[sm-1]}`;
+  const isSelToday = selectedKey===todayK;
+
+  panelEl.innerHTML = `<div class="day-panel">
+    <div class="panel-head">
+      <div class="panel-date">${dateStr}${isSelToday?' · Today':''}</div>
+      <div class="panel-prog">${dn}/${CATS.length}</div>
+    </div>
+    <div class="prog-bg"><div class="prog-fill" style="width:${pct}%"></div></div>
+    ${CATS.map(c => {
+      const checked = !!dd[c.id];
+      const dis = isFutureSel?'style="pointer-events:none;opacity:0.4"':'';
+      return `<div class="cat-item" onclick="toggle('${c.id}','${selectedKey}')" ${dis}>
+        <div class="cat-ico" style="background:${c.bg}">${c.icon}</div>
+        <div class="cat-info"><div class="cat-title ${checked?'done':''}">${c.name}</div><div class="cat-hint">${c.hint}</div></div>
+        <div class="tick ${checked?'on':''}">${checked?chkSvg():''}</div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function renderList(store, today, todayK, dim) {
+  const list = document.getElementById('view-list');
+  list.innerHTML = '';
+  for (let d=1;d<=dim;d++) {
+    const k = makeKey(viewYear,viewMonth,d);
+    const cd = new Date(viewYear,viewMonth,d); cd.setHours(0,0,0,0);
+    const isFuture=cd>today, isToday=k===todayK;
+    const dd=store[k]||{};
+    const dn=CATS.filter(c=>dd[c.id]).length;
+    const dow=cd.getDay();
+    const dateStr=`${DNAMES[dow].slice(0,3)}, ${d} ${MONTHS[viewMonth].slice(0,3)}`;
+    const isOpen=isToday;
+
+    const card = document.createElement('div');
+    card.className='list-card';
+    if(isFuture) card.style.opacity='0.4';
+
+    const mdots = CATS.map(c=>`<div class="mdot ${dd[c.id]?'on':''}"></div>`).join('');
+    const headBg = isToday?'var(--green-light)':'';
+    const headColor = isToday?'var(--green-dark)':'var(--text)';
+
+    card.innerHTML = `
+      <div class="list-head" style="background:${headBg}" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+        <div class="lh-date" style="color:${headColor}">${dateStr}${isToday?' · Today':''}</div>
+        <div class="lh-right">
+          <div class="mini-dots">${mdots}</div>
+          <div class="lh-count" style="color:${dn===CATS.length?'var(--green-mid)':'var(--text2)'}">${dn}/${CATS.length}</div>
+        </div>
+      </div>
+      <div class="list-body" style="display:${isOpen?'block':'none'}">
+        ${CATS.map(c => {
+          const checked=!!dd[c.id];
+          const dis=isFuture?'pointer-events:none;opacity:0.4':'';
+          return `<div class="list-cat" style="${dis}" onclick="toggle('${c.id}','${k}')">
+            <div class="lc-ico" style="background:${c.bg}">${c.icon}</div>
+            <div class="lc-name ${checked?'done':''}">${c.name}</div>
+            <div class="lc-tick ${checked?'on':''}">${checked?chkSvg():''}</div>
+          </div>`;
+        }).join('')}
+      </div>`;
+    list.appendChild(card);
+  }
+}
+
+// Register service worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
+}
+
+init();
+render();
+</script>
+</body>
+</html>
